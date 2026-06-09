@@ -1,6 +1,6 @@
 "use client";
 
-import { Play, Square, Trash2, Monitor, Cpu, MemoryStick, ScrollText, Camera, Video, VideoOff } from "lucide-react";
+import { Play, Square, Trash2, Monitor, Cpu, MemoryStick, ScrollText, Camera, Video, VideoOff, Tv2 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useState } from "react";
@@ -187,15 +187,20 @@ export function EmulatorCard({ emulator }: Props) {
         )}
         {isRunning && (
           <>
+            <Button size="sm" className="flex-1" asChild>
+              <Link href={`/emulators/${emulator.id}/view`}>
+                <Tv2 className="h-3.5 w-3.5" />
+                View
+              </Link>
+            </Button>
             <Button
               size="sm"
               variant="outline"
-              className="flex-1"
               onClick={() => stop(emulator.id)}
               loading={stopping}
+              title="Stop"
             >
               <Square className="h-3.5 w-3.5" />
-              Stop
             </Button>
             <Button
               size="sm"

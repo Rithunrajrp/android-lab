@@ -32,6 +32,7 @@ type Emulator struct {
 	SerialID    string    `json:"serial_id,omitempty"`
 	ADBPort     int       `json:"adb_port,omitempty"`
 	ConsolePort int       `json:"console_port,omitempty"`
+	GRPCPort    int       `json:"grpc_port,omitempty"`
 	ProcessID   int       `json:"process_id,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`

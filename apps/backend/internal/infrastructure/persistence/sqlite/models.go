@@ -43,6 +43,7 @@ type EmulatorModel struct {
 	SerialID    string
 	ADBPort     int
 	ConsolePort int
+	GRPCPort    int
 	ProcessID   int
 	CreatedAt   time.Time
 	UpdatedAt   time.Time

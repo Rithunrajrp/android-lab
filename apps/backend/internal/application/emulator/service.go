@@ -193,6 +193,7 @@ func (s *Service) bootEmulator(ctx context.Context, e *domemulator.Emulator, por
 	e.SerialID = proc.SerialID
 	e.ConsolePort = proc.ConsolePort
 	e.ADBPort = proc.ADBPort
+	e.GRPCPort = proc.GRPCPort
 	e.ProcessID = proc.PID
 	e.Status = domemulator.StatusBooting
 	_ = s.emulatorRepo.Update(ctx, e)

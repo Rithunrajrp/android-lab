@@ -20,6 +20,7 @@ type RouterConfig struct {
 	SessionHandler  *v1.SessionHandler
 	SDKHandler      *v1.SDKHandler
 	WSHandler       *ws.Handler
+	ScreenHandler   *ws.ScreenHandler
 	WSHub           *ws.Hub
 	Log             *zap.Logger
 }
@@ -51,6 +52,7 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 
 	// WebSocket
 	r.GET("/ws", cfg.WSHandler.Connect)
+	r.GET("/ws/emulators/:id/screen", cfg.ScreenHandler.Stream)
 
 	// REST v1
 	api := r.Group("/api/v1")

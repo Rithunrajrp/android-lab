@@ -52,9 +52,14 @@ func (m *manager) StartEmulator(ctx context.Context, avdName string, opts StartO
 		opts.GPUMode = "auto"
 	}
 
+	if opts.GRPCPort == 0 {
+		opts.GRPCPort = opts.ConsolePort + 2000
+	}
+
 	args := []string{
 		"-avd", avdName,
 		"-port", fmt.Sprintf("%d", opts.ConsolePort),
+		"-grpc", fmt.Sprintf("%d", opts.GRPCPort),
 		"-gpu", opts.GPUMode,
 	}
 	if opts.NoWindow {
@@ -78,6 +83,7 @@ func (m *manager) StartEmulator(ctx context.Context, avdName string, opts StartO
 		PID:         cmd.Process.Pid,
 		ConsolePort: opts.ConsolePort,
 		ADBPort:     opts.ConsolePort + 1,
+		GRPCPort:    opts.GRPCPort,
 		SerialID:    fmt.Sprintf("emulator-%d", opts.ConsolePort),
 	}
 

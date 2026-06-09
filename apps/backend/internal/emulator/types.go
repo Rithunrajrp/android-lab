@@ -52,6 +52,7 @@ type CreateAVDOptions struct {
 // StartOptions configures emulator launch.
 type StartOptions struct {
 	ConsolePort int
+	GRPCPort    int    // port for the emulator's gRPC control service
 	NoWindow    bool
 	NoAudio     bool
 	NoSnapshot  bool
@@ -64,6 +65,7 @@ type EmulatorProcess struct {
 	SerialID    string // emulator-5554
 	ConsolePort int
 	ADBPort     int
+	GRPCPort    int
 }
 
 // Device is an entry from `adb devices`.

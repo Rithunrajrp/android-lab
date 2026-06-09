@@ -88,6 +88,7 @@ func Build(cfg *configs.Config, log *zap.Logger) (*Container, error) {
 	apkHandler := v1.NewAPKHandler(apkService, log)
 	sessionHandler := v1.NewSessionHandler(sessionService, log)
 	sdkHandler := v1.NewSDKHandler(androidSvc, log)
+	screenHandler := ws.NewScreenHandler(emulatorRepo, log)
 
 	// ─── Router ───────────────────────────────────────────────────────────────
 	router := rest.NewRouter(rest.RouterConfig{
@@ -98,6 +99,7 @@ func Build(cfg *configs.Config, log *zap.Logger) (*Container, error) {
 		SessionHandler:  sessionHandler,
 		SDKHandler:      sdkHandler,
 		WSHandler:       wsHandler,
+		ScreenHandler:   screenHandler,
 		WSHub:           hub,
 		Log:             log,
 	})
