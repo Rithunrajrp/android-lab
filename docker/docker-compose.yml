@@ -1,0 +1,49 @@
+version: "3.9"
+
+# Docker support is provided for CI/CD environments where Android SDK is pre-installed.
+# For local development, run natively with `make dev` — Android emulators require
+# hardware acceleration (KVM on Linux, HAXM/Apple Silicon on macOS) which is
+# not available inside standard Docker containers.
+
+services:
+  backend:
+    build:
+      context: ../apps/backend
+      dockerfile: ../../docker/Dockerfile.backend
+    ports:
+      - "8080:8080"
+    volumes:
+      - android-lab-data:/data
+      - ${ANDROID_HOME:-/opt/android-sdk}:/android-sdk:ro
+    environment:
+      ANDROIDLAB_SERVER_ENV: production
+      ANDROIDLAB_DATABASE_PATH: /data/android-lab.db
+      ANDROIDLAB_STORAGE_DATA_DIR: /data
+      ANDROIDLAB_STORAGE_UPLOADS_DIR: /data/uploads
+      ANDROIDLAB_STORAGE_SCREENSHOTS_DIR: /data/screenshots
+      ANDROIDLAB_STORAGE_RECORDINGS_DIR: /data/recordings
+      ANDROIDLAB_ANDROID_SDK_ROOT: /android-sdk
+      ANDROIDLAB_SERVER_ALLOWED_ORIGINS: http://localhost:3000
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: ../apps/frontend
+      dockerfile: ../../docker/Dockerfile.frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8080
+      NEXT_PUBLIC_WS_URL: ws://localhost:8080/ws
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  android-lab-data:

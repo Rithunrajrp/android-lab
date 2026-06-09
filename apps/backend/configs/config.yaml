@@ -1,0 +1,27 @@
+# Android Lab — local configuration
+# Values here override built-in defaults.
+# Environment variables (ANDROIDLAB_*) override this file.
+
+server:
+  host: "0.0.0.0"
+  port: 8080
+  env: "development"
+  allowed_origins: "http://localhost:3000"
+  shutdown_timeout_seconds: 15
+
+database:
+  path: "../../data/android-lab.db"
+
+android:
+  # Leave sdk_root empty to auto-detect from ANDROID_HOME / ANDROID_SDK_ROOT env vars
+  # or common macOS/Linux paths (~/.android/sdk, ~/Library/Android/sdk).
+  sdk_root: ""
+  avd_home: ""
+  adb_path: "adb"
+  emulator_base_port: 5554
+
+storage:
+  data_dir: "../../data"
+  uploads_dir: "../../data/uploads"
+  screenshots_dir: "../../data/screenshots"
+  recordings_dir: "../../data/recordings"

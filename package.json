@@ -1,0 +1,28 @@
+{
+  "name": "android-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Android Emulator Lab - BrowserStack-like experience on localhost",
+  "workspaces": [
+    "apps/frontend",
+    "packages/shared-types",
+    "packages/sdk",
+    "packages/ui"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:frontend": "npm run dev --workspace=apps/frontend",
+    "dev:backend": "cd apps/backend && ~/go/bin/air -c .air.toml",
+    "build": "npm run build --workspace=apps/frontend",
+    "lint": "npm run lint --workspace=apps/frontend",
+    "type-check": "npm run type-check --workspace=apps/frontend",
+    "clean": "rm -rf node_modules apps/frontend/.next apps/frontend/node_modules"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

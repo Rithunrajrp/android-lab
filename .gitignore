@@ -1,0 +1,49 @@
+# Node
+node_modules/
+.npm
+.pnpm-store
+
+# Next.js
+apps/frontend/.next/
+apps/frontend/out/
+apps/frontend/.vercel
+
+# Go
+apps/backend/tmp/
+apps/backend/bin/
+apps/backend/*.db
+apps/backend/*.db-shm
+apps/backend/*.db-wal
+
+# Data directories
+data/
+uploads/
+screenshots/
+recordings/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/
+
+# Build
+dist/
+build/
+
+# Test coverage
+coverage/
+*.coverprofile
