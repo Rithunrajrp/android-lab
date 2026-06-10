@@ -66,10 +66,10 @@ class WebSocketClient {
   }
 }
 
-const WS_URL =
-  process.env.NEXT_PUBLIC_WS_URL ||
-  (typeof window !== "undefined"
-    ? `ws://${window.location.hostname}:8080/ws`
-    : "ws://localhost:8080/ws");
+const backendHost =
+  process.env.NEXT_PUBLIC_BACKEND_HOST ||
+  (typeof window !== "undefined" ? `${window.location.hostname}:8080` : "localhost:8080");
+
+const WS_URL = process.env.NEXT_PUBLIC_WS_URL || `ws://${backendHost}/ws`;
 
 export const wsClient = new WebSocketClient(WS_URL);

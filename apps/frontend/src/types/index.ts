@@ -55,6 +55,7 @@ export interface Emulator {
   serial_id?: string;
   adb_port?: number;
   console_port?: number;
+  grpc_port?: number;
   process_id?: number;
   created_at: string;
   updated_at: string;
