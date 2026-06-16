@@ -32,6 +32,52 @@ func (m *DeviceProfileModel) Orientations() []string {
 	return strings.Split(m.OrientationSupport, ",")
 }
 
+// DeviceModel is the GORM storage model for device.Device — a curated replica
+// of a real physical phone with rich hardware + camera metadata.
+type DeviceModel struct {
+	ID                  string `gorm:"primaryKey"`
+	ProfileID           string `gorm:"index"`
+	Name                string `gorm:"not null;uniqueIndex"`
+	Manufacturer        string `gorm:"not null"`
+	ModelCode           string
+	ResolutionWidth     int `gorm:"not null"`
+	ResolutionHeight    int `gorm:"not null"`
+	Density             int
+	RAM                 int `gorm:"not null"`
+	Storage             int
+	AndroidVersion      string
+	APILevel            int `gorm:"not null"`
+	CPUCores            int
+	HasNotch            bool
+	NotchType           string
+	OrientationSupport  string // comma-separated
+	Chipset             string
+	GPU                 string
+	BatteryMAH          int
+	ChargingWatts       int
+	DisplaySizeInches   float64
+	DisplayType         string
+	RefreshRateHz       int
+	PeakBrightnessNits  int
+	CameraRearMain      string
+	CameraRearUltrawide string
+	CameraRearMacro     string
+	CameraFront         string
+	VideoModes          string // comma-separated
+	CameraBackMode      string
+	CameraFrontMode     string
+	IPRating            string
+	WeightGrams         int
+	ReleaseYear         int
+	OneUIVersion        string
+	Description         string
+	IsReplica           bool
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+func (DeviceModel) TableName() string { return "devices" }
+
 // EmulatorModel is the GORM storage model for emulator.Emulator.
 type EmulatorModel struct {
 	ID          string `gorm:"primaryKey"`
@@ -53,9 +99,9 @@ func (EmulatorModel) TableName() string { return "emulators" }
 
 // SessionModel is the GORM storage model for session.Session.
 type SessionModel struct {
-	ID          string     `gorm:"primaryKey"`
-	EmulatorID  string     `gorm:"not null;index"`
-	Status      string     `gorm:"not null;default:'active'"`
+	ID          string `gorm:"primaryKey"`
+	EmulatorID  string `gorm:"not null;index"`
+	Status      string `gorm:"not null;default:'active'"`
 	StartedAt   *time.Time
 	StoppedAt   *time.Time
 	DurationSec int
@@ -86,9 +132,9 @@ func (APKModel) TableName() string { return "apks" }
 
 // InstallationModel records which APK was installed on which emulator.
 type InstallationModel struct {
-	ID            string     `gorm:"primaryKey"`
-	APKID         string     `gorm:"not null;index"`
-	EmulatorID    string     `gorm:"not null;index"`
+	ID            string `gorm:"primaryKey"`
+	APKID         string `gorm:"not null;index"`
+	EmulatorID    string `gorm:"not null;index"`
 	InstalledAt   time.Time
 	UninstalledAt *time.Time
 }
@@ -110,10 +156,10 @@ func (ScreenshotModel) TableName() string { return "screenshots" }
 
 // RecordingModel stores screen recording metadata.
 type RecordingModel struct {
-	ID          string     `gorm:"primaryKey"`
-	EmulatorID  string     `gorm:"not null;index"`
-	SessionID   string     `gorm:"index"`
-	Status      string     `gorm:"not null;default:'recording'"`
+	ID          string `gorm:"primaryKey"`
+	EmulatorID  string `gorm:"not null;index"`
+	SessionID   string `gorm:"index"`
+	Status      string `gorm:"not null;default:'recording'"`
 	FilePath    string
 	Filename    string
 	SizeBytes   int64

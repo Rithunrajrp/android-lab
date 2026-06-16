@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -21,8 +22,8 @@ func (m *manager) DiscoverSDK(ctx context.Context) (*SDKInfo, error) {
 		if sdkRoot == "" {
 			home, _ := os.UserHomeDir()
 			candidates := []string{
-				filepath.Join(home, "Library", "Android", "sdk"),           // macOS
-				filepath.Join(home, "Android", "Sdk"),                      // Linux
+				filepath.Join(home, "Library", "Android", "sdk"),          // macOS
+				filepath.Join(home, "Android", "Sdk"),                     // Linux
 				filepath.Join(home, "AppData", "Local", "Android", "Sdk"), // Windows
 			}
 			for _, c := range candidates {
@@ -171,13 +172,42 @@ func (m *manager) CreateAVD(ctx context.Context, opts CreateAVDOptions) (*AVD, e
 }
 
 func (m *manager) applyAVDConfig(opts CreateAVDOptions) error {
+	overrides := map[string]string{}
+	if opts.RAMSize > 0 {
+		overrides["hw.ramSize"] = strconv.Itoa(opts.RAMSize)
+	}
+	if opts.SkinWidth > 0 && opts.SkinHeight > 0 {
+		overrides["skin.name"] = fmt.Sprintf("%dx%d", opts.SkinWidth, opts.SkinHeight)
+	}
+	if opts.Density > 0 {
+		overrides["hw.lcd.density"] = strconv.Itoa(opts.Density)
+	}
+	if opts.CameraBack != "" {
+		overrides["hw.camera.back"] = opts.CameraBack
+	}
+	if opts.CameraFront != "" {
+		overrides["hw.camera.front"] = opts.CameraFront
+	}
+
+	return m.writeAVDConfig(opts.Name, overrides)
+}
+
+// avdConfigPath resolves the config.ini path for an AVD the same way
+// applyAVDConfig does: m.avdHome, else ~/.android/avd/<name>.avd/config.ini.
+func (m *manager) avdConfigPath(avdName string) string {
 	home, _ := os.UserHomeDir()
 	avdHome := m.avdHome
 	if avdHome == "" {
 		avdHome = filepath.Join(home, ".android", "avd")
 	}
+	return filepath.Join(avdHome, avdName+".avd", "config.ini")
+}
 
-	cfgPath := filepath.Join(avdHome, opts.Name+".avd", "config.ini")
+// writeAVDConfig reads the AVD's config.ini, overrides existing keys (or
+// appends missing ones), and writes the result back. Keys with no override
+// are preserved untouched.
+func (m *manager) writeAVDConfig(avdName string, overrides map[string]string) error {
+	cfgPath := m.avdConfigPath(avdName)
 	f, err := os.OpenFile(cfgPath, os.O_RDWR, 0644)
 	if err != nil {
 		return err
@@ -186,14 +216,6 @@ func (m *manager) applyAVDConfig(opts CreateAVDOptions) error {
 
 	var lines []string
 	scanner := bufio.NewScanner(f)
-	overrides := map[string]string{}
-	if opts.RAMSize > 0 {
-		overrides["hw.ramSize"] = strconv.Itoa(opts.RAMSize)
-	}
-	if opts.SkinWidth > 0 && opts.SkinHeight > 0 {
-		overrides["skin.name"] = fmt.Sprintf("%dx%d", opts.SkinWidth, opts.SkinHeight)
-	}
-
 	for scanner.Scan() {
 		line := scanner.Text()
 		applied := false
@@ -221,6 +243,52 @@ func (m *manager) applyAVDConfig(opts CreateAVDOptions) error {
 	}
 	_, err = f.WriteString(strings.Join(lines, "\n") + "\n")
 	return err
+}
+
+// SetCamera updates the AVD's config.ini camera keys (hw.camera.back /
+// hw.camera.front). Takes effect on the next emulator launch.
+func (m *manager) SetCamera(ctx context.Context, avdName, back, front string) error {
+	overrides := map[string]string{
+		"hw.camera.back":  back,
+		"hw.camera.front": front,
+	}
+	if err := m.writeAVDConfig(avdName, overrides); err != nil {
+		return fmt.Errorf("setting camera for AVD %q: %w", avdName, err)
+	}
+	return nil
+}
+
+// webcamLineRe matches lines like:
+//
+//	Camera 'webcam0' is connected to device '/dev/video0'
+var webcamLineRe = regexp.MustCompile(`Camera '([^']+)'(?:\s+is connected to device '([^']*)')?`)
+
+// ListWebcams runs `emulator -webcam-list` and parses the available host
+// webcams. Never fails hard: returns an empty slice if none are found.
+func (m *manager) ListWebcams(ctx context.Context) ([]Webcam, error) {
+	emu := m.toolPath("emulator")
+	out, err := m.run(ctx, emu, "-webcam-list")
+	if err != nil {
+		// Treat as "no webcams" rather than a hard failure.
+		m.log.Sugar().Warnf("listing webcams: %v", err)
+		return []Webcam{}, nil
+	}
+
+	webcams := []Webcam{}
+	scanner := bufio.NewScanner(strings.NewReader(out))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		if ms := webcamLineRe.FindStringSubmatch(line); ms != nil {
+			webcams = append(webcams, Webcam{Name: ms[1], Description: ms[2]})
+			continue
+		}
+		// Parsing uncertain: still surface one entry per non-empty line.
+		webcams = append(webcams, Webcam{Name: "webcam0", Description: line})
+	}
+	return webcams, nil
 }
 
 func (m *manager) DeleteAVD(ctx context.Context, name string) error {

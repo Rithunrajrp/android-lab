@@ -28,11 +28,26 @@ type CreateEmulatorRequest struct {
 	ProfileID   string `json:"profile_id"`
 	Name        string `json:"name"`
 	SystemImage string `json:"system_image"` // e.g. "system-images;android-34;google_apis;x86_64"
+
+	// Optional hardware + camera overrides. Zero values fall back to the profile.
+	RAMOverride     int    `json:"ram_override,omitempty"`
+	SkinWidth       int    `json:"skin_width,omitempty"`
+	SkinHeight      int    `json:"skin_height,omitempty"`
+	DensityOverride int    `json:"density_override,omitempty"`
+	CameraBack      string `json:"camera_back,omitempty"`
+	CameraFront     string `json:"camera_front,omitempty"`
 }
 
 // StartEmulatorRequest carries runtime options for launching an emulator.
 type StartEmulatorRequest struct {
 	NoWindow bool `json:"no_window"`
+
+	// Optional launch-time overrides. Used when restarting after a camera change
+	// so the new device camera takes effect — config.ini hardware changes are
+	// ignored by a quickboot snapshot, so we cold-boot and pass camera flags.
+	ColdBoot    bool   `json:"cold_boot,omitempty"`
+	CameraBack  string `json:"camera_back,omitempty"`
+	CameraFront string `json:"camera_front,omitempty"`
 }
 
 // EventBus publishes domain events (implemented by the WebSocket hub).
@@ -111,15 +126,44 @@ func (s *Service) Create(ctx context.Context, req *CreateEmulatorRequest) (*dome
 	}
 
 	// Create the AVD in a background goroutine so the HTTP response is immediate.
-	go s.provisionAVD(context.Background(), e, req.SystemImage)
+	go s.provisionAVD(context.Background(), e, *req)
 
 	return e, nil
 }
 
-func (s *Service) provisionAVD(ctx context.Context, e *domemulator.Emulator, systemImage string) {
+func (s *Service) provisionAVD(ctx context.Context, e *domemulator.Emulator, req CreateEmulatorRequest) {
 	opts := emusvc.CreateAVDOptions{
 		Name:        e.AVDName,
-		SystemImage: systemImage,
+		SystemImage: req.SystemImage,
+	}
+
+	// Resolve effective hardware values, preferring request overrides over the
+	// backing profile's specs.
+	if p, err := s.profileRepo.GetByID(ctx, e.ProfileID); err == nil {
+		opts.RAMSize = p.RAM
+		opts.SkinWidth = p.ResolutionWidth
+		opts.SkinHeight = p.ResolutionHeight
+		opts.Density = p.Density
+	}
+	if req.RAMOverride > 0 {
+		opts.RAMSize = req.RAMOverride
+	}
+	if req.SkinWidth > 0 {
+		opts.SkinWidth = req.SkinWidth
+	}
+	if req.SkinHeight > 0 {
+		opts.SkinHeight = req.SkinHeight
+	}
+	if req.DensityOverride > 0 {
+		opts.Density = req.DensityOverride
+	}
+	opts.CameraBack = "virtualscene"
+	if req.CameraBack != "" {
+		opts.CameraBack = req.CameraBack
+	}
+	opts.CameraFront = "emulated"
+	if req.CameraFront != "" {
+		opts.CameraFront = req.CameraFront
 	}
 	if _, err := s.android.CreateAVD(ctx, opts); err != nil {
 		s.log.Error("AVD creation failed", zap.String("emulator", e.ID), zap.Error(err))
@@ -165,6 +209,9 @@ func (s *Service) bootEmulator(ctx context.Context, e *domemulator.Emulator, por
 		ConsolePort: port,
 		NoWindow:    req.NoWindow,
 		NoAudio:     true,
+		ColdBoot:    req.ColdBoot,
+		CameraBack:  req.CameraBack,
+		CameraFront: req.CameraFront,
 	}
 
 	proc, err := s.android.StartEmulator(ctx, e.AVDName, startOpts)
@@ -595,6 +642,136 @@ func (s *Service) DeleteRecording(ctx context.Context, id, recID string) error {
 	}
 	_ = os.Remove(rec.FilePath)
 	return s.recordingRepo.Delete(ctx, recID)
+}
+
+// ─── Files & Camera ───────────────────────────────────────────────────────────
+
+// PushFile pushes a media/file payload to a running emulator. The remote
+// directory is chosen by kind: image→/sdcard/Pictures, video→/sdcard/Movies,
+// audio→/sdcard/Music, anything else→/sdcard/Download. It then best-effort
+// triggers a media scan so the file appears in the gallery.
+func (s *Service) PushFile(ctx context.Context, emulatorID, filename, kind string, data []byte) (string, error) {
+	e, err := s.emulatorRepo.GetByID(ctx, emulatorID)
+	if err != nil {
+		return "", err
+	}
+	if !e.Status.IsRunning() {
+		return "", apperrors.New(apperrors.CodeSessionNotRunning, "emulator is not running")
+	}
+
+	var dir string
+	switch kind {
+	case "image":
+		dir = "/sdcard/Pictures"
+	case "video":
+		dir = "/sdcard/Movies"
+	case "audio":
+		dir = "/sdcard/Music"
+	default:
+		dir = "/sdcard/Download"
+	}
+
+	safeName := filepath.Base(filepath.Clean("/" + filename))
+	remotePath := dir + "/" + safeName
+
+	tmp, err := os.CreateTemp("", "push_*_"+safeName)
+	if err != nil {
+		return "", apperrors.Internal(err)
+	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return "", apperrors.Internal(err)
+	}
+	if err := tmp.Close(); err != nil {
+		return "", apperrors.Internal(err)
+	}
+
+	if err := s.android.PushFile(ctx, e.SerialID, tmpPath, remotePath); err != nil {
+		return "", apperrors.Wrap(apperrors.CodeADBError, "pushing file", err)
+	}
+
+	if err := s.android.ScanMedia(ctx, e.SerialID, remotePath); err != nil {
+		s.log.Warn("media scan failed", zap.String("emulator", emulatorID), zap.String("remote_path", remotePath), zap.Error(err))
+	}
+
+	s.events.Publish("file.pushed", map[string]string{"emulator_id": emulatorID, "remote_path": remotePath})
+	return remotePath, nil
+}
+
+// SetCameraSource switches the emulator's camera source and restarts the
+// emulator so the change takes effect.
+func (s *Service) SetCameraSource(ctx context.Context, emulatorID, source string) (*domemulator.Emulator, error) {
+	var mode string
+	switch source {
+	case "system":
+		mode = "webcam0"
+	case "emulated":
+		mode = "emulated"
+	case "virtualscene":
+		mode = "virtualscene"
+	case "none":
+		mode = "none"
+	default:
+		return nil, apperrors.InvalidInput("source", "must be one of: system, emulated, virtualscene, none")
+	}
+
+	e, err := s.emulatorRepo.GetByID(ctx, emulatorID)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.android.SetCamera(ctx, e.AVDName, mode, mode); err != nil {
+		return nil, apperrors.Wrap(apperrors.CodeADBError, "setting camera source", err)
+	}
+
+	s.log.Info("camera source changed, restarting emulator",
+		zap.String("emulator", emulatorID),
+		zap.String("source", source),
+		zap.String("mode", mode),
+	)
+
+	wasRunning := e.Status == domemulator.StatusRunning || e.Status == domemulator.StatusBooting
+	if wasRunning {
+		serial := e.SerialID
+		if err := s.Stop(ctx, emulatorID); err != nil {
+			return nil, err
+		}
+		// Wait for the device/port to release before relaunching.
+		for i := 0; i < 10; i++ {
+			gone := true
+			if devices, err := s.android.ListDevices(ctx); err == nil {
+				for _, d := range devices {
+					if serial != "" && d.SerialID == serial {
+						gone = false
+						break
+					}
+				}
+			}
+			if gone {
+				break
+			}
+			time.Sleep(1 * time.Second)
+		}
+	}
+
+	// Cold-boot and pass camera flags explicitly: a quickboot snapshot would
+	// otherwise restore the previous camera and ignore the config.ini change.
+	if _, err := s.Start(ctx, emulatorID, StartEmulatorRequest{
+		ColdBoot:    true,
+		CameraBack:  mode,
+		CameraFront: mode,
+	}); err != nil {
+		return nil, err
+	}
+
+	return s.GetByID(ctx, emulatorID)
+}
+
+// ListWebcams returns the host webcams available to the emulator.
+func (s *Service) ListWebcams(ctx context.Context) ([]emusvc.Webcam, error) {
+	return s.android.ListWebcams(ctx)
 }
 
 // ─── Phase 4: Logcat Export ───────────────────────────────────────────────────

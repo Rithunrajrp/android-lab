@@ -5,7 +5,10 @@ package container
 import (
 	"go.uber.org/zap"
 
+	"github.com/gin-gonic/gin"
+	"github.com/greenbotz/android-lab/configs"
 	apksvc "github.com/greenbotz/android-lab/internal/application/apk"
+	devicesvc "github.com/greenbotz/android-lab/internal/application/device"
 	emulatorsvc "github.com/greenbotz/android-lab/internal/application/emulator"
 	profilesvc "github.com/greenbotz/android-lab/internal/application/profile"
 	sessionsvc "github.com/greenbotz/android-lab/internal/application/session"
@@ -14,8 +17,6 @@ import (
 	"github.com/greenbotz/android-lab/internal/interfaces/rest"
 	v1 "github.com/greenbotz/android-lab/internal/interfaces/rest/v1"
 	"github.com/greenbotz/android-lab/internal/interfaces/ws"
-	"github.com/greenbotz/android-lab/configs"
-	"github.com/gin-gonic/gin"
 	gormdb "gorm.io/gorm"
 )
 
@@ -24,6 +25,7 @@ type Container struct {
 	Router          *gin.Engine
 	DB              *gormdb.DB
 	ProfileService  *profilesvc.Service
+	DeviceService   *devicesvc.Service
 	EmulatorService *emulatorsvc.Service
 }
 
@@ -39,6 +41,7 @@ func Build(cfg *configs.Config, log *zap.Logger) (*Container, error) {
 	}
 
 	profileRepo := sqlite.NewProfileRepository(db)
+	deviceRepo := sqlite.NewDeviceRepository(db)
 	emulatorRepo := sqlite.NewEmulatorRepository(db)
 	apkRepo := sqlite.NewAPKRepository(db)
 	sessionRepo := sqlite.NewSessionRepository(db)
@@ -81,9 +84,11 @@ func Build(cfg *configs.Config, log *zap.Logger) (*Container, error) {
 		log,
 	)
 	sessionService := sessionsvc.NewService(sessionRepo, log)
+	deviceService := devicesvc.NewService(deviceRepo, emulatorService, apkService, profileRepo, hub, log)
 
 	// ─── HTTP handlers ────────────────────────────────────────────────────────
 	profileHandler := v1.NewProfileHandler(profileService, log)
+	deviceHandler := v1.NewDeviceHandler(deviceService, log)
 	emulatorHandler := v1.NewEmulatorHandler(emulatorService, log)
 	apkHandler := v1.NewAPKHandler(apkService, log)
 	sessionHandler := v1.NewSessionHandler(sessionService, log)
@@ -94,6 +99,7 @@ func Build(cfg *configs.Config, log *zap.Logger) (*Container, error) {
 	router := rest.NewRouter(rest.RouterConfig{
 		AllowedOrigins:  cfg.Server.AllowedOrigins,
 		ProfileHandler:  profileHandler,
+		DeviceHandler:   deviceHandler,
 		EmulatorHandler: emulatorHandler,
 		APKHandler:      apkHandler,
 		SessionHandler:  sessionHandler,
@@ -108,6 +114,7 @@ func Build(cfg *configs.Config, log *zap.Logger) (*Container, error) {
 		Router:          router,
 		DB:              db,
 		ProfileService:  profileService,
+		DeviceService:   deviceService,
 		EmulatorService: emulatorService,
 	}, nil
 }

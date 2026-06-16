@@ -1,9 +1,11 @@
-// ─── Device Profile ────────────────────────────────────────────────────────
+// ─── Device ────────────────────────────────────────────────────────────────
 
-export interface DeviceProfile {
+export interface Device {
   id: string;
+  profile_id: string;
   name: string;
   manufacturer: string;
+  model_code: string;
   resolution_width: number;
   resolution_height: number;
   density: number;
@@ -13,27 +15,38 @@ export interface DeviceProfile {
   api_level: number;
   cpu_cores: number;
   has_notch: boolean;
-  notch_type?: string;
+  notch_type: string;
   orientation_support: string[];
-  is_default: boolean;
+  chipset: string;
+  gpu: string;
+  battery_mah: number;
+  charging_watts: number;
+  display_size_inches: number;
+  display_type: string;
+  refresh_rate_hz: number;
+  peak_brightness_nits: number;
+  camera_rear_main: string;
+  camera_rear_ultrawide: string;
+  camera_rear_macro: string;
+  camera_front: string;
+  video_modes: string[];
+  camera_back_mode: string;
+  camera_front_mode: string;
+  ip_rating: string;
+  weight_grams: number;
+  release_year: number;
+  one_ui_version: string;
+  description: string;
+  is_replica: boolean;
   created_at: string;
   updated_at: string;
 }
 
-export interface CreateProfileInput {
+export interface LaunchDeviceInput {
   name: string;
-  manufacturer: string;
-  resolution_width: number;
-  resolution_height: number;
-  density: number;
-  ram: number;
-  storage: number;
-  android_version: string;
-  api_level: number;
-  cpu_cores: number;
-  has_notch: boolean;
-  notch_type?: string;
-  orientation_support: string[];
+  system_image: string;
+  apk_id?: string; // optional — app installed automatically once the emulator boots
+  auto_launch?: boolean; // open the app after install
 }
 
 // ─── Emulator ──────────────────────────────────────────────────────────────
@@ -75,6 +88,21 @@ export interface EmulatorMetrics {
   disk_used_gb: number;
   disk_total_gb: number;
   collected_at: string;
+}
+
+// ─── Media / Camera ──────────────────────────────────────────────────────────
+
+export type CameraSource = "system" | "emulated" | "virtualscene" | "none";
+
+export interface PushedFile {
+  remote_path: string;
+  filename: string;
+  kind: string;
+}
+
+export interface Webcam {
+  name: string;
+  description: string;
 }
 
 // ─── Session ───────────────────────────────────────────────────────────────

@@ -62,6 +62,13 @@ func main() {
 		log.Info("default device profiles seeded")
 	}
 
+	// Seed built-in device replicas (idempotent).
+	if err := app.DeviceService.SeedDefaults(ctx); err != nil {
+		log.Warn("seeding default devices failed — continuing anyway", zap.Error(err))
+	} else {
+		log.Info("default devices seeded")
+	}
+
 	// Reconcile emulator states against adb (handles server restarts mid-session).
 	app.EmulatorService.Reconcile(ctx)
 	log.Info("emulator states reconciled")

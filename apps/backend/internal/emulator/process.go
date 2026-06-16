@@ -71,6 +71,17 @@ func (m *manager) StartEmulator(ctx context.Context, avdName string, opts StartO
 	if opts.NoSnapshot {
 		args = append(args, "-no-snapshot")
 	}
+	if opts.ColdBoot {
+		// Cold boot: ignore the saved quickboot snapshot so hardware config
+		// (e.g. camera) from config.ini and the flags below actually apply.
+		args = append(args, "-no-snapshot-load")
+	}
+	if opts.CameraBack != "" {
+		args = append(args, "-camera-back", opts.CameraBack)
+	}
+	if opts.CameraFront != "" {
+		args = append(args, "-camera-front", opts.CameraFront)
+	}
 
 	m.log.Sugar().Infof("Starting emulator: %s %s", emulatorBin, strings.Join(args, " "))
 

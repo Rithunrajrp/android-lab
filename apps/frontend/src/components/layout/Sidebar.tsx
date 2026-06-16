@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Smartphone,
-  Monitor,
+  TabletSmartphone,
   Package,
   Activity,
   Settings,
@@ -14,16 +13,10 @@ import { cn } from "@/lib/utils";
 
 const navItems = [
   {
-    label: "Device Profiles",
-    href: "/profiles",
-    icon: Smartphone,
-    description: "Manage virtual device specs",
-  },
-  {
-    label: "Emulators",
-    href: "/emulators",
-    icon: Monitor,
-    description: "Launch and manage emulators",
+    label: "Devices",
+    href: "/devices",
+    icon: TabletSmartphone,
+    description: "Company devices — run, install & test",
   },
   {
     label: "APK Manager",

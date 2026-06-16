@@ -5,11 +5,14 @@ import type {
   ApiListResponse,
   APK,
   CreateEmulatorInput,
-  CreateProfileInput,
-  DeviceProfile,
+  Device,
+  LaunchDeviceInput,
   Emulator,
   EmulatorMetrics,
   InputCommand,
+  CameraSource,
+  PushedFile,
+  Webcam,
   Recording,
   Screenshot,
   Session,
@@ -45,48 +48,31 @@ function handleAxiosError(err: unknown): never {
   throw err;
 }
 
-// ─── Profiles ─────────────────────────────────────────────────────────────
+// ─── Devices ──────────────────────────────────────────────────────────────
 
-export const profilesApi = {
-  list: async (): Promise<DeviceProfile[]> => {
+export const devicesApi = {
+  list: async (): Promise<Device[]> => {
     try {
-      const { data } = await http.get<ApiListResponse<DeviceProfile>>("/profiles");
+      const { data } = await http.get<ApiListResponse<Device>>("/devices");
       return data.data;
     } catch (e) {
       handleAxiosError(e);
     }
   },
 
-  getById: async (id: string): Promise<DeviceProfile> => {
+  getById: async (id: string): Promise<Device> => {
     try {
-      const { data } = await http.get<ApiItemResponse<DeviceProfile>>(`/profiles/${id}`);
+      const { data } = await http.get<ApiItemResponse<Device>>(`/devices/${id}`);
       return data.data;
     } catch (e) {
       handleAxiosError(e);
     }
   },
 
-  create: async (input: CreateProfileInput): Promise<DeviceProfile> => {
+  launch: async (id: string, input: LaunchDeviceInput): Promise<Emulator> => {
     try {
-      const { data } = await http.post<ApiItemResponse<DeviceProfile>>("/profiles", input);
+      const { data } = await http.post<ApiItemResponse<Emulator>>(`/devices/${id}/launch`, input);
       return data.data;
-    } catch (e) {
-      handleAxiosError(e);
-    }
-  },
-
-  update: async (id: string, input: CreateProfileInput): Promise<DeviceProfile> => {
-    try {
-      const { data } = await http.put<ApiItemResponse<DeviceProfile>>(`/profiles/${id}`, input);
-      return data.data;
-    } catch (e) {
-      handleAxiosError(e);
-    }
-  },
-
-  delete: async (id: string): Promise<void> => {
-    try {
-      await http.delete(`/profiles/${id}`);
     } catch (e) {
       handleAxiosError(e);
     }
@@ -173,6 +159,50 @@ export const emulatorsApi = {
   sendInput: async (id: string, cmd: InputCommand): Promise<void> => {
     try {
       await http.post(`/emulators/${id}/input`, cmd);
+    } catch (e) {
+      handleAxiosError(e);
+    }
+  },
+
+  // Push a media/file to a running device. `kind`: image|video|audio|other.
+  pushFile: async (id: string, file: File, kind?: string): Promise<PushedFile> => {
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      if (kind) form.append("kind", kind);
+      const { data } = await http.post<ApiItemResponse<PushedFile>>(
+        `/emulators/${id}/files`,
+        form,
+        { headers: { "Content-Type": "multipart/form-data" }, timeout: 120_000 }
+      );
+      return data.data;
+    } catch (e) {
+      handleAxiosError(e);
+    }
+  },
+
+  // Switch the device camera source. "system" = host webcam passthrough.
+  // Restarts the emulator so the change takes effect.
+  setCamera: async (id: string, source: CameraSource): Promise<Emulator> => {
+    try {
+      const { data } = await http.post<ApiItemResponse<Emulator>>(`/emulators/${id}/camera`, {
+        source,
+      });
+      return data.data;
+    } catch (e) {
+      handleAxiosError(e);
+    }
+  },
+
+  listWebcams: async (id: string): Promise<Webcam[]> => {
+    try {
+      const { data } = await http.get<{ data: Array<Record<string, string>> }>(
+        `/emulators/${id}/webcams`
+      );
+      return (data.data ?? []).map((w) => ({
+        name: w.Name ?? w.name ?? "webcam0",
+        description: w.Description ?? w.description ?? "",
+      }));
     } catch (e) {
       handleAxiosError(e);
     }

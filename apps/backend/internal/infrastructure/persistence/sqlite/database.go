@@ -36,6 +36,7 @@ func New(dbPath string) (*gorm.DB, error) {
 func Migrate(db *gorm.DB) error {
 	return db.AutoMigrate(
 		&DeviceProfileModel{},
+		&DeviceModel{},
 		&EmulatorModel{},
 		&SessionModel{},
 		&APKModel{},

@@ -15,6 +15,7 @@ import (
 type RouterConfig struct {
 	AllowedOrigins  string
 	ProfileHandler  *v1.ProfileHandler
+	DeviceHandler   *v1.DeviceHandler
 	EmulatorHandler *v1.EmulatorHandler
 	APKHandler      *v1.APKHandler
 	SessionHandler  *v1.SessionHandler
@@ -57,6 +58,7 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 	// REST v1
 	api := r.Group("/api/v1")
 	cfg.ProfileHandler.Register(api)
+	cfg.DeviceHandler.Register(api)
 	cfg.EmulatorHandler.Register(api)
 	cfg.APKHandler.Register(api)
 	cfg.SessionHandler.Register(api)

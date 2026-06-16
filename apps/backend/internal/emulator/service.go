@@ -32,6 +32,7 @@ type Service interface {
 	InstallAPK(ctx context.Context, serialID, apkPath string) error
 	UninstallAPK(ctx context.Context, serialID, packageName string) error
 	LaunchApp(ctx context.Context, serialID, packageName, activity string) error
+	LaunchAppByPackage(ctx context.Context, serialID, packageName string) error
 	StopApp(ctx context.Context, serialID, packageName string) error
 	ClearAppData(ctx context.Context, serialID, packageName string) error
 
@@ -40,6 +41,12 @@ type Service interface {
 	StartRecording(ctx context.Context, serialID, remotePath string) error
 	StopRecording(ctx context.Context, serialID string) error
 	PullFile(ctx context.Context, serialID, remotePath, localPath string) error
+	PushFile(ctx context.Context, serialID, localPath, remotePath string) error
+	ScanMedia(ctx context.Context, serialID, remotePath string) error
+
+	// Camera
+	SetCamera(ctx context.Context, avdName, back, front string) error
+	ListWebcams(ctx context.Context) ([]Webcam, error)
 
 	// ADB: input
 	SendInput(ctx context.Context, serialID string, cmd InputCommand) error

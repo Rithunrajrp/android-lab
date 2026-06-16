@@ -145,6 +145,42 @@ func (s *Service) Install(ctx context.Context, apkID, emulatorID string) error {
 	return nil
 }
 
+// InstallAndLaunch installs an APK on a running emulator and, when launch is
+// true, opens its default launcher activity. A launch failure is non-fatal —
+// the install still counts as a success.
+func (s *Service) InstallAndLaunch(ctx context.Context, apkID, emulatorID string, launch bool) error {
+	if err := s.Install(ctx, apkID, emulatorID); err != nil {
+		return err
+	}
+	if !launch {
+		return nil
+	}
+
+	a, err := s.apkRepo.GetByID(ctx, apkID)
+	if err != nil {
+		return err
+	}
+	if a.PackageName == "" || a.PackageName == "unknown" {
+		s.log.Warn("skipping app launch: package name unknown", zap.String("apk_id", apkID))
+		return nil
+	}
+
+	e, err := s.emulatorRepo.GetByID(ctx, emulatorID)
+	if err != nil {
+		return err
+	}
+	if err := s.android.LaunchAppByPackage(ctx, e.SerialID, a.PackageName); err != nil {
+		s.log.Warn("app launch after install failed", zap.String("package", a.PackageName), zap.Error(err))
+		return nil
+	}
+	s.events.Publish("apk.launched", map[string]string{
+		"apk_id":      apkID,
+		"emulator_id": emulatorID,
+		"package":     a.PackageName,
+	})
+	return nil
+}
+
 // Uninstall removes an APK from a running emulator.
 func (s *Service) Uninstall(ctx context.Context, apkID, emulatorID string) error {
 	a, err := s.apkRepo.GetByID(ctx, apkID)

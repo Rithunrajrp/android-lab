@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -41,6 +42,9 @@ func (h *EmulatorHandler) Register(rg *gin.RouterGroup) {
 	g.GET("/:id/metrics", h.GetMetrics)
 	g.GET("/:id/screenshot", h.Screenshot)
 	g.POST("/:id/input", h.SendInput)
+	g.POST("/:id/files", h.PushFile)
+	g.POST("/:id/camera", h.SetCamera)
+	g.GET("/:id/webcams", h.ListWebcams)
 	g.GET("/:id/logcat", h.Logcat)
 	g.GET("/:id/logcat/export", h.ExportLogcat)
 
@@ -167,6 +171,69 @@ func (h *EmulatorHandler) SendInput(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "input sent"})
+}
+
+// PushFile uploads a media/file payload and pushes it to the running device.
+func (h *EmulatorHandler) PushFile(c *gin.Context) {
+	header, err := c.FormFile("file")
+	if err != nil {
+		respond(c, apperrors.InvalidInput("file", err.Error()))
+		return
+	}
+	kind := c.PostForm("kind")
+
+	file, err := header.Open()
+	if err != nil {
+		respond(c, apperrors.InvalidInput("file", err.Error()))
+		return
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(file)
+	if err != nil {
+		respond(c, apperrors.InvalidInput("file", err.Error()))
+		return
+	}
+
+	remotePath, err := h.svc.PushFile(c.Request.Context(), c.Param("id"), header.Filename, kind, data)
+	if err != nil {
+		respond(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"data": gin.H{
+		"remote_path": remotePath,
+		"filename":    header.Filename,
+		"kind":        kind,
+	}})
+}
+
+type cameraRequest struct {
+	Source string `json:"source"`
+}
+
+// SetCamera switches the device camera source and restarts the emulator.
+func (h *EmulatorHandler) SetCamera(c *gin.Context) {
+	var req cameraRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respond(c, apperrors.InvalidInput("request body", err.Error()))
+		return
+	}
+	e, err := h.svc.SetCameraSource(c.Request.Context(), c.Param("id"), req.Source)
+	if err != nil {
+		respond(c, err)
+		return
+	}
+	c.JSON(http.StatusAccepted, gin.H{"data": e})
+}
+
+// ListWebcams lists the host webcams available to the emulator.
+func (h *EmulatorHandler) ListWebcams(c *gin.Context) {
+	list, err := h.svc.ListWebcams(c.Request.Context())
+	if err != nil {
+		respond(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": list, "total": len(list)})
 }
 
 // ExportLogcat dumps the current logcat buffer and returns it as a text file download.

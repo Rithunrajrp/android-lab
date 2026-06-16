@@ -35,6 +35,20 @@ func (m *manager) LaunchApp(ctx context.Context, serialID, packageName, activity
 	return err
 }
 
+// LaunchAppByPackage launches an app by package name only, resolving its
+// default LAUNCHER activity via monkey. Use this when the main activity is
+// unknown (e.g. after a fresh install).
+func (m *manager) LaunchAppByPackage(ctx context.Context, serialID, packageName string) error {
+	out, err := m.adbSerial(ctx, serialID, "shell", "monkey", "-p", packageName, "-c", "android.intent.category.LAUNCHER", "1")
+	if err != nil {
+		return fmt.Errorf("launching %s: %w", packageName, err)
+	}
+	if strings.Contains(out, "No activities found") || strings.Contains(out, "Error") {
+		return fmt.Errorf("launching %s: %s", packageName, strings.TrimSpace(out))
+	}
+	return nil
+}
+
 func (m *manager) StopApp(ctx context.Context, serialID, packageName string) error {
 	_, err := m.adbSerial(ctx, serialID, "shell", "am", "force-stop", packageName)
 	return err
@@ -88,6 +102,25 @@ func (m *manager) StopRecording(ctx context.Context, serialID string) error {
 func (m *manager) PullFile(ctx context.Context, serialID, remotePath, localPath string) error {
 	_, err := m.adbSerial(ctx, serialID, "pull", remotePath, localPath)
 	return err
+}
+
+func (m *manager) PushFile(ctx context.Context, serialID, localPath, remotePath string) error {
+	if _, err := m.adbSerial(ctx, serialID, "push", localPath, remotePath); err != nil {
+		return fmt.Errorf("pushing file to %s: %w", remotePath, err)
+	}
+	return nil
+}
+
+// ScanMedia triggers a media scan so a pushed file appears in the device
+// gallery. Best-effort: callers may ignore the returned error.
+func (m *manager) ScanMedia(ctx context.Context, serialID, remotePath string) error {
+	_, err := m.adbSerial(ctx, serialID, "shell", "am", "broadcast",
+		"-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+		"-d", "file://"+remotePath)
+	if err != nil {
+		return fmt.Errorf("scanning media %s: %w", remotePath, err)
+	}
+	return nil
 }
 
 // ─── Input ─────────────────────────────────────────────────────────────────

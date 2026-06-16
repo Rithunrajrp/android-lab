@@ -4,12 +4,6 @@ import { useRef, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   ChevronLeft,
-  Home,
-  RotateCcw,
-  Volume2,
-  VolumeX,
-  Power,
-  AppWindow,
   Wifi,
   WifiOff,
   Loader2,
@@ -18,16 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { useEmulator } from "@/hooks/use-emulators";
 import { useScreenStream } from "@/hooks/use-screen-stream";
+import { SidePanel } from "@/components/emulator/SidePanel";
 import { cn } from "@/lib/utils";
-
-const KEY = {
-  home: "Home",
-  back: "GoBack",
-  recent: "AppSwitch",
-  volumeUp: "AudioVolumeUp",
-  volumeDown: "AudioVolumeDown",
-  power: "Power",
-} as const;
 
 // Fixed chrome added around the screen canvas (notch bar + home bar, in px)
 const CHROME_H = 64; // 32 top + 32 bottom
@@ -162,8 +148,9 @@ export default function EmulatorViewPage() {
         </div>
       </div>
 
-      {/* Main: phone + side controls */}
-      <div className="flex flex-1 items-center justify-center gap-6 overflow-hidden p-6">
+      {/* Main: phone + right panel */}
+      <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 items-center justify-center overflow-hidden p-6">
         {/*
           Phone shell sizing strategy:
           - height is constrained to 100% of this flex row (fills viewport below top-bar)
@@ -258,68 +245,10 @@ export default function EmulatorViewPage() {
           </div>
         </div>
 
-        {/* Side device controls */}
-        <div className="flex flex-col items-center gap-3">
-          <DeviceButton
-            icon={<Home className="h-4 w-4" />}
-            label="Home"
-            onClick={() => sendKey(KEY.home)}
-          />
-          <DeviceButton
-            icon={<ChevronLeft className="h-4 w-4" />}
-            label="Back"
-            onClick={() => sendKey(KEY.back)}
-          />
-          <DeviceButton
-            icon={<AppWindow className="h-4 w-4" />}
-            label="Recents"
-            onClick={() => sendKey(KEY.recent)}
-          />
-          <div className="my-1 h-px w-8 bg-zinc-700" />
-          <DeviceButton
-            icon={<Volume2 className="h-4 w-4" />}
-            label="Vol +"
-            onClick={() => sendKey(KEY.volumeUp)}
-          />
-          <DeviceButton
-            icon={<VolumeX className="h-4 w-4" />}
-            label="Vol –"
-            onClick={() => sendKey(KEY.volumeDown)}
-          />
-          <div className="my-1 h-px w-8 bg-zinc-700" />
-          <DeviceButton
-            icon={<RotateCcw className="h-4 w-4" />}
-            label="Rotate"
-            onClick={() => sendKey("RotateCCW")}
-          />
-          <DeviceButton
-            icon={<Power className="h-4 w-4" />}
-            label="Power"
-            onClick={() => sendKey(KEY.power)}
-          />
         </div>
+
+        <SidePanel emulatorId={id} isRunning={isRunning} sendKey={sendKey} />
       </div>
     </div>
-  );
-}
-
-function DeviceButton({
-  icon,
-  label,
-  onClick,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      title={label}
-      className="flex flex-col items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-zinc-300 transition hover:border-zinc-500 hover:bg-zinc-700 hover:text-white active:scale-95"
-    >
-      {icon}
-      <span className="text-[10px] leading-none">{label}</span>
-    </button>
   );
 }
